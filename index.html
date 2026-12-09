@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ЭХО — фоторамка, которая звучит</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&family=Unbounded:wght@500;600;700;800&display=swap" rel="stylesheet">
+<script>try{var t=localStorage.getItem("echo-theme")||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark");document.documentElement.dataset.theme=t}catch(e){}</script>
+<style>
+/* VOICE occasion, вечерняя витрина подарка: тихо, тепло, торжественно
+   IDEA по мотивам присланного ролика: студия с прожектором, карусель коллекций, у каждой свой цвет света, финальная линейка
+   PICTURE детальные 3D-рамки: карусель на первом экране, облёт одной рамки при прокрутке, все рамки дугой в конце, затем конструктор
+   COLOUR две темы. Тёмная: графитовая студия, свет коллекции, сирень + абрикос. Светлая: серо-жемчужная студия, те же акценты темнее
+   TYPE Unbounded (заголовки) + Onest (текст)
+   LAYOUT ноутбук: рамка в центре/сбоку, текст прямо на свету без плашек, точки-навигация справа; телефон: рамка сверху, текст карточкой снизу */
+:root{--bg:#0E0D12;--bg2:#17151C;--ink:#F2EEF5;--soft:#ABA3B4;--card:rgba(24,21,30,.72);--line:rgba(255,255,255,.09);--vio:#CFA9EF;--vioD:#8A5AC2;--amber:#F4A47C;--spot:rgba(255,255,255,.13);--ring:rgba(255,255,255,.85);--chip:rgba(255,255,255,.06);--input:rgba(255,255,255,.05);--stage1:#26222D;--stage2:#141217;color-scheme:dark}
+:root[data-theme=light]{--bg:#ECEDF1;--bg2:#E3E4EA;--ink:#18151E;--soft:#5D5866;--card:rgba(255,255,255,.72);--line:rgba(24,21,30,.1);--vio:#7044A8;--vioD:#7A4CB4;--amber:#B8582C;--spot:rgba(255,255,255,.6);--ring:rgba(255,255,255,1);--chip:rgba(24,21,30,.05);--input:#fff;--stage1:#FFFFFF;--stage2:#DCDDE4;color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:76px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Onest,system-ui,sans-serif;overflow-x:clip;transition:background .4s,color .4s}
+h1,h2,.disp{font-family:Unbounded,sans-serif;font-weight:700;letter-spacing:-.035em;line-height:1.02;margin:0;text-wrap:balance}
+h1{font-size:clamp(46px,7.4vw,110px)}
+h2{font-size:clamp(32px,4.2vw,62px)}
+h3{font-family:Onest,sans-serif;font-size:18px;margin:0}
+p{margin:0}
+a{color:var(--vio)}
+.band{padding:clamp(36px,5vw,80px) max(5vw,16px)}
+.wrap{max-width:1260px;margin:0 auto}
+.kicker{display:inline-block;font:600 12px Onest,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:var(--amber)}
+nav{position:fixed;top:0;left:0;right:0;z-index:10;background:color-mix(in srgb,var(--bg) 70%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:0;-webkit-mask:linear-gradient(#000 72%,transparent);mask:linear-gradient(#000 72%,transparent);padding-bottom:10px}
+nav .wrap{display:flex;align-items:center;gap:20px;padding:12px max(5vw,16px)}
+.logo{display:flex;align-items:center;gap:10px;font:800 24px Unbounded,sans-serif;letter-spacing:-.02em;color:var(--ink);text-decoration:none;margin-right:auto}
+nav .links{display:flex;gap:24px}
+nav .links a{color:var(--ink);text-decoration:none;font-weight:500;font-size:14px;letter-spacing:.04em;text-transform:uppercase;opacity:.8}
+nav .links a:hover{opacity:1;color:var(--vio)}
+.theme{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--line);background:var(--chip);color:var(--ink);display:grid;place-items:center;cursor:pointer;padding:0}
+.theme svg{width:20px;height:20px}
+.theme .sun{display:none}:root[data-theme=light] .theme .sun{display:block}:root[data-theme=light] .theme .moon{display:none}
+.bar{position:fixed;left:0;top:0;height:2px;width:0;z-index:11;background:linear-gradient(90deg,var(--vio),var(--amber))}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 24px;border-radius:999px;border:0;background:var(--vioD);color:#fff;font:600 14px Onest,sans-serif;letter-spacing:.04em;text-transform:uppercase;cursor:pointer;text-decoration:none;box-shadow:0 12px 30px -14px var(--vioD);transition:filter .2s,transform .2s}
+.btn:hover{filter:brightness(1.1);transform:translateY(-1px)}
+.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid color-mix(in srgb,var(--ink) 30%,transparent);box-shadow:none}
+.btn:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible,label:focus-within{outline:3px solid var(--amber);outline-offset:3px}
+
+/* ---- история ---- */
+.story{position:relative}
+.pin{position:sticky;top:0;height:100svh;overflow:hidden}
+#story3d{position:absolute;z-index:1;inset:0;width:100%;height:100%;display:block}
+.ring{position:absolute;z-index:0;left:50%;top:7svh;width:min(230px,40vw);aspect-ratio:3.6;transform:translateX(-50%);border-radius:50%;border:3px solid var(--ring);box-shadow:0 0 30px 6px var(--spot),inset 0 0 18px 2px var(--spot);pointer-events:none;transition:opacity .3s}
+.ring::after{content:"";position:absolute;left:50%;top:60%;width:min(520px,90vw);height:70svh;transform:translateX(-50%);background:radial-gradient(50% 62% at 50% 0%,var(--spot),color-mix(in srgb,var(--spot) 55%,transparent) 30%,color-mix(in srgb,var(--spot) 18%,transparent) 58%,transparent 92%);-webkit-mask:linear-gradient(transparent,#000 22%);mask:linear-gradient(transparent,#000 22%);pointer-events:none}
+.callouts{position:absolute;z-index:2;inset:0;pointer-events:none}
+.co{position:absolute;display:flex;align-items:center;gap:8px;transform:translate(-6px,-50%);transition:opacity .2s;white-space:nowrap}
+.co i{width:12px;height:12px;border-radius:50%;background:var(--amber);box-shadow:0 0 0 5px color-mix(in srgb,var(--amber) 30%,transparent);flex:none}
+.co b{font:600 13px Onest,sans-serif;letter-spacing:.06em;text-transform:uppercase;background:var(--card);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:6px 12px;border-radius:999px;border:1px solid var(--line)}
+.scenes{position:relative;margin-top:-100svh;z-index:2}
+.scene{min-height:100svh;display:flex;align-items:center;padding:100px max(6vw,16px)}
+.scene.r{justify-content:flex-end}
+.txt{max-width:500px;display:grid;gap:18px}
+.txt p{color:var(--soft);font-size:17px;max-width:44ch}
+.head h2 em{font-style:normal;color:var(--vio)}
+.txt h2 em,.hero h1 em{font-style:normal;color:color-mix(in srgb,var(--glow,var(--vio)) 58%,#FFF4EE);text-shadow:0 0 30px color-mix(in srgb,var(--glow,var(--vio)) 45%,transparent);transition:color .6s}
+:root[data-theme=light] .txt h2 em{color:color-mix(in srgb,var(--glow,var(--vio)) 78%,#5A4A60);text-shadow:0 0 16px color-mix(in srgb,var(--glow,var(--vio)) 22%,transparent)}
+:root[data-theme=light] .hero h1{text-shadow:0 0 30px color-mix(in srgb,var(--glow,#fff) 35%,transparent)}
+.hero{align-items:flex-end;justify-content:center;text-align:center;padding-bottom:7svh}
+.hero .txt{max-width:820px;justify-items:center;gap:14px}
+.hero h1{text-shadow:0 0 50px color-mix(in srgb,var(--glow,#fff) 55%,transparent);font-size:clamp(40px,5.2vw,80px);white-space:nowrap}
+@media(max-width:700px){.hero h1{white-space:normal;font-size:40px}}
+.hero p{margin:0 auto}
+.carousel{display:grid;grid-template-columns:48px minmax(0,min(66vw,700px)) 48px;align-items:center;gap:14px;width:100%;justify-content:center}
+.carousel h1{overflow:hidden;text-overflow:clip}
+#heroDesc{min-height:3.3em}
+.arrow{width:48px;height:48px;border-radius:50%;border:1.5px solid color-mix(in srgb,var(--ink) 25%,transparent);background:var(--chip);color:var(--ink);display:grid;place-items:center;cursor:pointer;font-size:20px}
+.arrow:hover{border-color:var(--vio)}
+.count{font:500 13px Onest,sans-serif;letter-spacing:.14em;color:var(--soft);min-width:56px}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.hero .row{justify-content:center}
+.facts{display:flex;gap:30px;flex-wrap:wrap}
+.facts div{display:grid}
+.facts b{font:700 30px Unbounded,sans-serif;letter-spacing:-.03em;white-space:nowrap}
+.facts span{font-size:13px;color:var(--soft)}
+.dots{position:fixed;right:max(2vw,12px);top:50%;transform:translateY(-50%);z-index:5;display:grid;gap:14px;transition:opacity .3s}
+.dots a{width:9px;height:9px;border-radius:50%;background:color-mix(in srgb,var(--ink) 30%,transparent);display:block}
+.dots a.on{background:var(--amber);box-shadow:0 0 0 5px color-mix(in srgb,var(--amber) 25%,transparent)}
+.heroImg{display:none;width:100%;border-radius:18px}
+.nogl #story3d,.nogl .ring{display:none}.nogl .heroImg{display:block}
+
+/* ---- конструктор ---- */
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px 40px;flex-wrap:wrap;margin-bottom:28px}
+.head p{color:var(--soft);max-width:48ch;font-size:17px}
+.studio{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px;align-items:start}
+.stage{position:sticky;top:86px;border-radius:30px;padding:16px 16px 22px;background:radial-gradient(110% 80% at 50% 12%,var(--stage1) 0%,var(--stage2) 100%);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center}
+.view{position:relative;width:100%;aspect-ratio:4/5;max-height:68vh}
+#gl{width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab}
+#gl:active{cursor:grabbing}
+.fallback{display:none;width:100%;height:100%;object-fit:cover;border-radius:22px}
+.nogl #gl,.nogl .views,.nogl .drag{display:none}.nogl .fallback{display:block}
+.drag{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);font-size:13px;color:var(--soft);background:var(--card);padding:4px 12px;border-radius:999px;pointer-events:none;transition:opacity .4s;white-space:nowrap}
+.views{display:flex;gap:6px;padding:5px;border-radius:999px;background:var(--chip);border:1px solid var(--line);margin-top:6px;flex-wrap:wrap;justify-content:center}
+.views button{min-height:40px;padding:0 16px;border-radius:999px;border:0;background:transparent;color:var(--ink);font:500 14px Onest,sans-serif;cursor:pointer}
+.views button[aria-pressed=true]{background:var(--vioD);color:#fff}
+.price{display:flex;align-items:baseline;gap:12px;margin-top:14px;flex-wrap:wrap;justify-content:center}
+.price b{font:700 clamp(28px,3.4vw,40px) Unbounded,sans-serif;letter-spacing:-.03em;white-space:nowrap}
+.price span{color:var(--soft);font-size:14px}
+.stage .acts{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:12px}
+.panel{display:grid;gap:14px}
+.grp{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px}
+.grp>h3{font:600 14px Onest,sans-serif;letter-spacing:.06em;text-transform:uppercase;margin-bottom:12px;display:flex;justify-content:space-between;gap:8px}
+.grp>h3 small{color:var(--soft);font-weight:500;text-transform:none;letter-spacing:0}
+.presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.preset{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:16px;border:1.5px solid var(--line);background:var(--chip);color:var(--ink);font:500 14px Onest,sans-serif;cursor:pointer;text-align:left;min-height:64px}
+.preset img,.preset i{flex:none;width:40px;height:52px;display:block;object-fit:contain}
+.preset i{border-radius:8px;border:4px solid}
+.preset[aria-pressed=true]{border-color:var(--vio);background:color-mix(in srgb,var(--vio) 14%,transparent)}
+.sw{display:flex;gap:10px;flex-wrap:wrap}
+.sw button{width:44px;height:44px;border-radius:50%;border:2px solid var(--line);cursor:pointer;padding:0;box-shadow:inset 0 -6px 10px rgba(0,0,0,.12)}
+.sw button[aria-pressed=true]{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--vio)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chips button{min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid var(--line);background:var(--chip);color:var(--ink);font:500 14px Onest,sans-serif;cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--vioD);border-color:var(--vioD);color:#fff}
+.lbl{font-size:13px;color:var(--soft);margin:14px 0 8px}
+input[type=text],textarea{width:100%;font:16px Onest,sans-serif;padding:11px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--input);color:var(--ink)}
+input::placeholder,textarea::placeholder{color:color-mix(in srgb,var(--soft) 75%,transparent)}
+.file{position:relative;overflow:hidden}
+.file input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.check{display:flex;gap:12px;align-items:center;min-height:44px;cursor:pointer;border-radius:10px}
+.check input{width:20px;height:20px;accent-color:var(--vioD);flex:none}
+.check span{flex:1}
+.check em{font-style:normal;color:var(--soft);white-space:nowrap}
+.hint{font-size:13px;color:var(--soft);margin-top:8px}
+#engraveRow{display:none;margin:4px 0 6px 32px}
+#engraveRow.show{display:block}
+.colls{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
+.variant{display:flex;gap:8px;justify-content:center}
+.variant[hidden]{display:none}
+.variant button{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:999px;border:1.5px solid var(--line);background:var(--chip);color:var(--ink);font:500 14px Onest,sans-serif;cursor:pointer}
+.variant button[aria-pressed=true]{border-color:var(--vio);background:color-mix(in srgb,var(--vio) 16%,transparent)}
+.variant i{width:16px;height:16px;border-radius:50%;border:1px solid color-mix(in srgb,var(--ink) 30%,transparent)}
+#heroDesc{min-height:3.3em}
+.coll{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:14px 14px 18px;display:grid;gap:10px;align-content:start}
+.coll .pic{aspect-ratio:3/4;border-radius:18px;background:radial-gradient(100% 80% at 50% 15%,var(--stage1),var(--stage2));display:grid;place-items:center;overflow:hidden}
+.coll .pic img{width:100%;height:100%;object-fit:contain;display:block}
+.coll .pic i{width:46%;aspect-ratio:3/4.6;border-radius:12px;border:8px solid;display:block}
+.coll h3{font:700 21px/1.15 Unbounded,sans-serif;letter-spacing:-.02em}
+.coll p{color:var(--soft);font-size:15px}
+.coll .btn{justify-self:start}
+.faq{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:24px}
+details{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px}
+summary{font-weight:600;cursor:pointer;min-height:28px}
+details p{margin-top:10px;color:var(--soft)}
+.order{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+form{display:grid;gap:14px}
+form label{display:grid;gap:6px;font-weight:600;font-size:14px}
+.sum{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:20px;display:grid;gap:10px}
+.sum pre{white-space:pre-wrap;font:14px/1.7 Onest,sans-serif;margin:0}
+.ok{display:none;background:color-mix(in srgb,var(--amber) 14%,transparent);border-radius:16px;padding:16px}
+.ok.show{display:block}
+footer{border-top:1px solid var(--line);color:var(--soft);font-size:14px}
+footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+@media(max-width:1000px){.colls{grid-template-columns:repeat(2,minmax(0,1fr))}nav .links{display:none}.dots{display:none}
+ .scene,.scene.r{align-items:flex-end;justify-content:center;padding:52svh 16px 36px}
+ .scene .txt{background:var(--card);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding:22px;border-radius:22px;border:1px solid var(--line);max-width:560px}
+ .hero{padding-bottom:5svh}.hero .txt{background:none;border:0;backdrop-filter:none;-webkit-backdrop-filter:none;padding:0}
+ .co b{font-size:11px;padding:4px 9px}}
+@media(max-width:900px){.studio,.order{grid-template-columns:minmax(0,1fr)}.stage{position:relative;top:0}.view{max-height:none}}
+@media(max-width:600px){nav .btn{display:none}.faq,.presets,.colls{grid-template-columns:minmax(0,1fr)}h1{font-size:46px}.facts{gap:20px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn{transition:none}}
+</style>
+</head>
+<body>
+<div class="bar" id="bar"></div>
+<nav><div class="wrap">
+<a class="logo" href="#top"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="14" fill="#CFE4F5"/><circle cx="15" cy="15" r="11.5" fill="var(--bg)"/><circle cx="15" cy="15" r="10" fill="#D9C6E6"/><circle cx="15" cy="15" r="8.4" fill="var(--bg)"/><circle cx="15" cy="15" r="6.6" fill="#8A5AC2"/><path d="M13 11.5v7l5.5-3.5z" fill="#fff"/></svg>ЭХО</a>
+<div class="links"><a href="#top">Рамка</a><a href="#s4">Внутри</a><a href="#studio">Конструктор</a><a href="#faq">Вопросы</a></div>
+<button class="theme" id="themeBtn" type="button" aria-label="Переключить тему"><svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/></svg><svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg></button>
+<a class="btn" href="#studio">Собрать свою</a>
+</div></nav>
+<div class="dots" id="dots" role="navigation" aria-label="Разделы"></div>
+
+<main id="top">
+<div class="story" id="story">
+<div class="pin" id="pin">
+<canvas id="story3d" aria-hidden="true"></canvas>
+<div class="ring" id="ring"></div>
+<div class="callouts" id="callouts">
+<div class="co" data-a="cas"><i></i><b>Кассета на 5 минут</b></div>
+<div class="co" data-a="pusher"><i></i><b>Толкатель с пружиной</b></div>
+<div class="co" data-a="mag"><i></i><b>Магниты в гнёздах</b></div>
+<div class="co" data-a="pcb"><i></i><b>Кнопка записи</b></div>
+</div>
+</div>
+<div class="scenes">
+<section class="scene hero" id="s0"><div class="txt">
+<span class="kicker" id="heroKick">Фоторамка ЭХО · коллекция 1/4</span>
+<div class="carousel">
+<button class="arrow" type="button" id="prev" aria-label="Предыдущая коллекция">‹</button>
+<h1 id="heroName">Снегопад</h1>
+<button class="arrow" type="button" id="next" aria-label="Следующая коллекция">›</button>
+</div>
+<div class="variant" id="variant" role="group" aria-label="Цвет коллекции" hidden><button type="button" data-v="echo" aria-pressed="true"><i style="background:#1E1B22"></i>Чёрная</button><button type="button" data-v="echoW" aria-pressed="false"><i style="background:linear-gradient(135deg,#F6F9FC 50%,#4374D6 50%)"></i>Белая</button></div>
+<p id="heroDesc">Фоторамка, которая звучит. Рядом с любимым снимком живёт голос близкого человека — до 5 минут.</p>
+<img class="heroImg" src="collections.jpg" alt="Рамки ЭХО новогодней коллекции">
+<div class="row"><a class="btn" href="#studio" id="heroTry">Собрать такую</a><a class="btn ghost" href="#s1">Как она устроена</a></div>
+</div></section>
+<section class="scene r" id="s1"><div class="txt">
+<span class="kicker">01 · Фото</span>
+<h2>Фото, которое хочется <em>слушать</em></h2>
+<p>Снимок 10×15 в паспарту под стеклом. Спереди ничего лишнего: ни решёток, ни проводов, звук идёт изнутри корпуса.</p>
+<div class="facts"><div><b>10×15</b><span>сменное фото</span></div><div><b>5 мин</b><span>голосовая запись</span></div></div>
+</div></section>
+<section class="scene" id="s2"><div class="txt">
+<span class="kicker">02 · Слушать</span>
+<h2>Нажал — и <em>звучит</em></h2>
+<p>Под фото одна кнопка play. Нажал, и рамка говорит голосом близкого человека. Её не перепутаешь, даже если видишь рамку впервые.</p>
+</div></section>
+<section class="scene r" id="s3"><div class="txt">
+<span class="kicker">03 · Записать</span>
+<h2>Запись — <em>сзади</em></h2>
+<p>Кнопка с микрофоном стоит на задней стенке, чтобы запись случайно не стёрли. Зажмите её до сигнала и говорите до 5 минут. Там же подставка и петля, чтобы повесить на стену.</p>
+</div></section>
+<section class="scene" id="s4"><div class="txt">
+<span class="kicker">04 · Внутри</span>
+<h2>Две половинки, <em>ничего лишнего</em></h2>
+<p>Рамка раскрывается пополам. Фото ложится в переднюю половинку, кассета — в карман задней. Кнопка play через толкатель с пружиной нажимает кнопку прямо в окошке кассеты. Сложили, и магниты защёлкнулись.</p>
+</div></section>
+<section class="scene hero" id="s5"><div class="txt">
+<span class="kicker">05 · Коллекция</span>
+<h2>Вся <em>линейка</em></h2>
+<p>Четыре образа к празднику. Возьмите любой за основу и соберите свою рамку ниже.</p>
+<div class="row"><a class="btn" href="#studio">Открыть конструктор</a></div>
+</div></section>
+</div>
+</div>
+
+<section class="band" id="studio"><div class="wrap">
+<div class="head">
+<div><span class="kicker">Конструктор</span><h2>Соберите рамку, которая <em>звучит</em></h2></div>
+<p>Покрутите рамку, загляните назад и внутрь. Всё, что меняете справа, сразу видно на модели.</p>
+</div>
+<div class="studio">
+<div class="stage" id="stage">
+<div class="view">
+<canvas id="gl" role="img" aria-label="3D-предпросмотр рамки, можно вращать"></canvas>
+<img class="fallback" src="photo.jpg?v=4" alt="Пример фото в рамке ЭХО">
+<span class="drag" id="drag">Потяните, чтобы покрутить</span>
+</div>
+<div class="views" id="views" role="group" aria-label="Ракурс">
+<button type="button" data-v="front" aria-pressed="true">Спереди</button>
+<button type="button" data-v="back" aria-pressed="false">Сзади</button>
+<button type="button" data-v="inside" aria-pressed="false">В разборе</button>
+<button type="button" id="playBtn">Нажать play</button>
+</div>
+<div class="price"><b id="price">0 ₽</b><span>предзаказ, отправка через 7–10 дней</span></div>
+<div class="acts"><a class="btn" href="#order">Оформить предзаказ</a><button class="btn ghost" id="reset" type="button">Сбросить</button></div>
+</div>
+<div class="panel">
+<div class="grp"><h3>Коллекция</h3><div class="presets" id="presets"></div></div>
+<div class="grp"><h3>Ваше фото <small>10×15 см</small></h3>
+<div class="row"><span class="btn file">Загрузить фото<input type="file" id="photo" accept="image/*"></span><button class="btn ghost" type="button" id="photoReset">Пример</button></div>
+<p class="hint">Фото остаётся у вас в браузере, на сервер оно не отправляется.</p></div>
+<div class="grp"><h3>Корпус</h3><div class="sw" id="body"></div>
+</div>
+<div class="grp"><h3>Нижняя панель</h3><div class="sw" id="panelC"></div></div>
+<div class="grp"><h3>Кнопка play</h3><div class="sw" id="btnC"></div>
+<p class="lbl">Окантовка фото</p><div class="chips" id="rim"></div>
+<p class="lbl">Паспарту</p><div class="sw" id="matC"></div></div>
+<div class="grp"><h3>Декор</h3><div class="chips" id="decor"></div></div>
+<div class="grp"><h3>Дополнительно</h3><div id="extras"></div></div>
+</div>
+</div>
+</div></section>
+
+<section class="band" id="faq"><div class="wrap">
+<h2>Частые вопросы</h2>
+<div class="faq">
+<details open><summary>Сколько длится запись?</summary><p>До 5 минут. Хватит и на короткое поздравление, и на целую историю.</p></details>
+<details><summary>Как записать или перезаписать голос?</summary><p>Зажмите кнопку с микрофоном на задней стенке, дождитесь сигнала и говорите. Отпустили — запись сохранилась. Новая запись заменяет старую.</p></details>
+<details><summary>Как поменять фото?</summary><p>Потяните половинки в стороны, магниты отпустят. Положите новое фото 10×15 и сложите обратно: штырьки сами поставят половинки ровно.</p></details>
+<details><summary>Какое фото подойдёт?</summary><p>Обычная печать 10×15 см из любого фотосалона. Сверху ложится прозрачный лист, он защищает снимок от пыли и пальцев.</p></details>
+<details><summary>Как поставить или повесить?</summary><p>Сзади есть паз под подставку: вставьте её, и рамка встанет с лёгким наклоном. Или повесьте на гвоздь за петлю сверху.</p></details>
+<details><summary>Из чего сделана рамка?</summary><p>Корпус печатается на 3D-принтере из прочного пластика PLA. Узор печатается сразу в цвете, поэтому не стирается.</p></details>
+</div>
+</div></section>
+
+<section class="band" id="order"><div class="wrap order">
+<div>
+<span class="kicker">Предзаказ</span>
+<h2>Оставьте контакты</h2>
+<p style="margin:12px 0 20px;color:var(--soft)">Команда ЭХО свяжется с вами, чтобы подтвердить заказ и способ оплаты.</p>
+<form id="form" novalidate>
+<label for="fname">Имя<input type="text" id="fname" autocomplete="name" required></label>
+<label for="fcontact">Телефон или Telegram<input type="text" id="fcontact" required></label>
+<label for="fnote">Пожелания<textarea id="fnote" rows="3"></textarea></label>
+<button class="btn" type="submit">Отправить заявку</button>
+<p class="hint" id="ferr" role="alert"></p>
+</form>
+<div class="ok" id="ok"><b>Заявка собрана.</b> Онлайн-оплаты на сайте пока нет: скопируйте текст справа и отправьте его команде ЭХО в Telegram.</div>
+</div>
+<div class="sum"><h3>Ваша рамка</h3><pre id="sum"></pre><div class="row"><button class="btn ghost" type="button" id="copy">Скопировать заказ</button><span class="hint" id="copied"></span></div></div>
+</div></section>
+</main>
+
+<footer class="band"><div class="wrap"><span>ЭХО — услышь момент. Команда «ТАНОС», модуль «Сила бренда».</span><span>Цены указаны для примера, 3D-модель — концепт.</span></div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const BASE=2490;
+const BODY=[["Чёрный","#1E1B22"],["Холодный белый","#F4F7FB"],["Сирень","#D9C6E6"],["Небесный","#B9DAF0"],["Хвоя","#2F5D46"],["Брусника","#9A3442"],["Слива","#5B3A6E"]];
+const PANEL=[["Графит","#2C2833"],["Небесный","#B9DAF0"],["Сирень","#D9C6E6"],["Сливки","#F3EBDD"],["Белый","#FFFFFF"],["Хвоя","#2F5D46"],["Фиалка","#8A5FB8"]];
+const BTN=[["Аметист","#A27BDB"],["Фиалка","#7B55AE"],["Золото","#D6B56D"],["Голубой","#79AFD3"],["Брусника","#9A3442"],["Белый","#FFFFFF"]];
+const MAT=[["Молочное","#FBF8F3"],["Белое","#FFFFFF"],["Сиреневое","#EADFF2"],["Голубое","#E3F0F9"],["Графит","#3A3442"]];
+const RIM=[["gold","Золотая"],["silver","Серебряная"],["btn","В цвет кнопки"],["none","Без окантовки"]];
+const DECOR=[["none","Без узора"],["snow","Снежинки"],["nordic","Северный узор"],["sprig","Веточки"],["waves","Звуковая волна"],["stars","Звёзды"],["hearts","Сердечки"],["flowers","Цветы"],["dots","Горошек"]];
+const FINISH=[["matte","Матовое"],["satin","Шёлк"],["gloss","Глянец"]];
+const EXTRAS=[["box","Подарочная коробка",290],["insert","Набор праздничных вставок для фото",350]];
+const PRESETS=[
+ {id:"snow",name:"Снегопад",body:"#F4F7FB",panel:"#B9DAF0",btn:"#79AFD3",rim:"btn",decor:"snow",mat:"#FFFFFF",glow:"#8EC5EC",p:200,d:"Белый корпус, небесная панель и снежинки по контуру."},
+ {id:"pine",name:"Хвоя",body:"#2F5D46",panel:"#2F5D46",btn:"#D6B56D",rim:"gold",decor:"sprig",mat:"#FBF8F3",glow:"#4FB07A",p:200,d:"Глубокий зелёный, золотая кнопка и еловые веточки."},
+ {id:"nord",name:"Северный узор",body:"#9A3442",panel:"#F3EBDD",btn:"#9A3442",rim:"silver",decor:"nordic",mat:"#FBF8F3",glow:"#E0525F",p:300,d:"Тёплый брусничный цвет и уютный узор, как на бабушкином свитере."},
+ {id:"echo",name:"ЭХО классика · чёрная",short:"ЭХО классика",group:"echo",variant:"Чёрная",body:"#1E1B22",panel:"#2C2833",btn:"#A27BDB",rim:"silver",decor:"waves",mat:"#3A3442",glow:"#B98AE6",p:0,d:"Чёрный корпус, графитовая панель, аметистовая кнопка и звуковая волна."},
+ {id:"echoW",name:"ЭХО классика · белая",short:"ЭХО классика",group:"echo",variant:"Белая",body:"#F6F9FC",panel:"#C3CAFE",btn:"#4374D6",rim:"btn",decor:"waves",wave:"#A0A7FB",mat:"#F6F9FC",glow:"#A0A7FB",p:0,d:"Облачно-белый корпус, сиренево-голубая панель и кнопка королевского синего."}];
+const PKEYS=["body","panel","btn","rim","decor","mat"];
+const DEF={preset:"snow",body:"#F4F7FB",panel:"#B9DAF0",btn:"#79AFD3",rim:"btn",decor:"snow",mat:"#FFFFFF",finish:"satin",extras:[]};
+let S;try{S=Object.assign({},DEF,JSON.parse(localStorage.getItem("echo-frame-v4")||"{}"))}catch(e){S=Object.assign({},DEF)}
+S.finish="satin";S.extras=(S.extras||[]).filter(x=>x!=="engrave");
+let photoURL="photo.jpg?v=4",thumbs={},api=null;
+const $=id=>document.getElementById(id);
+const fmt=n=>n.toLocaleString("ru-RU")+" ₽";
+const lum=h=>{const n=parseInt(h.slice(1),16);return((n>>16)*.299+((n>>8)&255)*.587+(n&255)*.114)/255};
+const price=()=>{const pr=PRESETS.find(p=>p.id===S.preset);let t=BASE+(pr?pr.p:0)+0;S.extras.forEach(x=>{const e=EXTRAS.find(y=>y[0]===x);if(e)t+=e[2]});return t};
+
+function summary(){
+ $("price").textContent=fmt(price());
+ const pr=PRESETS.find(p=>p.id===S.preset);
+ const n=(arr,v)=>{const f=arr.find(x=>x[1]===v);return f?f[0]:v};
+ const k=(arr,v)=>{const f=arr.find(x=>x[0]===v);return f?f[1]:v};
+ const L=["Рамка ЭХО"+(pr?" — "+pr.name:" — своя"),"Корпус: "+n(BODY,S.body),"Панель: "+n(PANEL,S.panel),"Кнопка play: "+n(BTN,S.btn),"Окантовка: "+k(RIM,S.rim),"Паспарту: "+n(MAT,S.mat).toLowerCase(),"Декор: "+k(DECOR,S.decor)];
+ S.extras.forEach(x=>{const e=EXTRAS.find(y=>y[0]===x);if(e)L.push("+ "+e[1])});
+ if(photoURL!=="photo.jpg?v=4")L.push("Фото: своё, пришлю отдельно");
+ L.push("Итого: "+fmt(price()));
+ $("sum").textContent=L.join("\n");
+ try{localStorage.setItem("echo-frame-v4",JSON.stringify(S))}catch(e){}
+}
+function draw(){summary();if(api)api.apply(S)}
+function ui(){
+ $("presets").innerHTML=PRESETS.map(p=>`<button class="preset" type="button" data-p="${p.id}" aria-pressed="${S.preset===p.id}">${thumbs[p.id]?`<img src="${thumbs[p.id]}" alt="">`:`<i style="background:${p.body};border-color:${p.panel}"></i>`}${p.name}</button>`).join("");
+ const sw=(id,arr,key)=>{$(id).innerHTML=arr.map(([n,c])=>`<button type="button" title="${n}" aria-label="${n}" style="background:${c}" data-k="${key}" data-v="${c}" aria-pressed="${S[key]===c}"></button>`).join("")};
+ sw("body",BODY,"body");sw("panelC",PANEL,"panel");sw("btnC",BTN,"btn");sw("matC",MAT,"mat");
+ const ch=(id,arr,key)=>{$(id).innerHTML=arr.map(([v,n])=>`<button type="button" data-k="${key}" data-v="${v}" aria-pressed="${S[key]===v}">${n}</button>`).join("")};
+ ch("rim",RIM,"rim");ch("decor",DECOR,"decor");
+ $("extras").innerHTML=EXTRAS.map(([v,n,p])=>`<label class="check"><input type="checkbox" data-x="${v}" ${S.extras.includes(v)?"checked":""}><span>${n}</span><em>+${fmt(p)}</em></label>`).join("");
+ draw();
+}
+document.addEventListener("click",e=>{
+ const p=e.target.closest("[data-p],[data-try]");
+ if(p){const id=p.dataset.p||p.dataset.try,pr=PRESETS.find(x=>x.id===id);PKEYS.forEach(k=>S[k]=pr[k]);S.preset=pr.id;ui();if(p.dataset.try)$("studio").scrollIntoView();return}
+ const b=e.target.closest("button[data-k]");
+ if(b){S[b.dataset.k]=b.dataset.v;const m=PRESETS.find(pr=>PKEYS.every(k=>pr[k]===S[k]));S.preset=m?m.id:"custom";ui()}
+});
+document.addEventListener("change",e=>{const x=e.target.dataset&&e.target.dataset.x;if(x){S.extras=e.target.checked?[...new Set([...S.extras,x])]:S.extras.filter(v=>v!==x);draw()}});
+$("photo").addEventListener("change",e=>{const f=e.target.files&&e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{photoURL=r.result;if(api)api.photo(photoURL);summary()};r.readAsDataURL(f)});
+$("photoReset").addEventListener("click",()=>{photoURL="photo.jpg?v=4";$("photo").value="";if(api)api.photo(photoURL);summary()});
+$("reset").addEventListener("click",()=>{S=Object.assign({},DEF,{extras:[]});photoURL="photo.jpg?v=4";if(api)api.photo(photoURL);ui()});
+$("copy").addEventListener("click",()=>{const t=$("sum").textContent+($("fname").value?"\nИмя: "+$("fname").value:"")+($("fcontact").value?"\nКонтакт: "+$("fcontact").value:"")+($("fnote").value?"\nПожелания: "+$("fnote").value:"");try{navigator.clipboard.writeText(t).then(()=>$("copied").textContent="Скопировано",()=>$("copied").textContent="Выделите текст и скопируйте вручную")}catch(err){$("copied").textContent="Выделите текст и скопируйте вручную"}});
+$("form").addEventListener("submit",e=>{e.preventDefault();if(!$("fname").value.trim()||!$("fcontact").value.trim()){$("ferr").textContent="Заполните имя и контакт, чтобы мы могли связаться с вами.";return}$("ferr").textContent="";$("ok").classList.add("show");$("ok").scrollIntoView({block:"nearest"})});
+const onScrollUI=()=>{const max=document.documentElement.scrollHeight-innerHeight;$("bar").style.width=(max>0?scrollY/max*100:0)+"%"};
+addEventListener("scroll",onScrollUI,{passive:true});onScrollUI();
+
+/* ================= 3D ================= */
+const T=window.THREE,RM=matchMedia("(prefers-reduced-motion: reduce)").matches;
+{const _SG=T.ShapeGeometry;T.ShapeGeometry=function(sh,c){return new _SG(sh,c||48)};T.ShapeGeometry.prototype=_SG.prototype}
+function rr(w,h,r,cx=0,cy=0,path){const s=path||new T.Shape(),x=cx-w/2,y=cy-h/2;s.moveTo(x+r,y);s.lineTo(x+w-r,y);s.quadraticCurveTo(x+w,y,x+w,y+r);s.lineTo(x+w,y+h-r);s.quadraticCurveTo(x+w,y+h,x+w-r,y+h);s.lineTo(x+r,y+h);s.quadraticCurveTo(x,y+h,x,y+h-r);s.lineTo(x,y+r);s.quadraticCurveTo(x,y,x+r,y);return s}
+
+function envTex(renderer,light){
+ const ec=document.createElement("canvas");ec.width=1024;ec.height=512;const e=ec.getContext("2d");e.scale(2,2);const g=e.createLinearGradient(0,0,0,256);
+ if(light){g.addColorStop(0,"#E9E9EE");g.addColorStop(.5,"#CFCFD8");g.addColorStop(1,"#8E899C")}else{g.addColorStop(0,"#3A3442");g.addColorStop(.5,"#1C1A22");g.addColorStop(1,"#0C0B0F")}
+ e.fillStyle=g;e.fillRect(0,0,512,256);e.fillStyle="#FFFFFF";e.fillRect(60,50,120,60);e.fillRect(320,60,110,50);e.fillStyle="#F4C2A6";e.fillRect(200,95,70,35);e.fillStyle="#D9B8F0";e.fillRect(440,100,60,35);
+ const et=new T.CanvasTexture(ec);et.mapping=T.EquirectangularReflectionMapping;et.encoding=T.sRGBEncoding;const pg=new T.PMREMGenerator(renderer);const t=pg.fromEquirectangular(et).texture;et.dispose();pg.dispose();return t}
+function makeStage(canvas){
+ const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true});
+ const HQ=Math.min(Math.max(devicePixelRatio*1.25,1.75),2.5);renderer.setPixelRatio(HQ);renderer.userData={hq:HQ};{const _r=renderer.render.bind(renderer);let lt=0,acc=0,n=0;renderer.render=(a,b)=>{const t=performance.now();if(lt&&t-lt<200){acc+=t-lt;n++;if(n>=90){if(acc/n>30&&renderer.getPixelRatio()>1.25)renderer.setPixelRatio(Math.max(1.25,renderer.getPixelRatio()-.35));acc=0;n=0}}lt=t;_r(a,b)}};window.__ANISO=renderer.capabilities.getMaxAnisotropy();renderer.outputEncoding=T.sRGBEncoding;
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+ const scene=new T.Scene();
+ const envs={dark:envTex(renderer,false),light:envTex(renderer,true)};
+ const hemi=new T.HemisphereLight(0xF1E8FF,0x3A2C48,.38);scene.add(hemi);
+ const key=new T.DirectionalLight(0xffffff,.85);key.position.set(2.5,5,5);key.castShadow=true;key.shadow.mapSize.set(4096,4096);Object.assign(key.shadow.camera,{left:-6,right:6,top:4,bottom:-4,near:1,far:24});key.shadow.bias=-.0005;key.shadow.normalBias=.02;scene.add(key);
+ const fill=new T.DirectionalLight(0xEDE4F7,.4);fill.position.set(-3,2,-5);scene.add(fill);
+ const l1=new T.PointLight(0xC79CF0,1.1,20);l1.position.set(-4,1.5,-1);scene.add(l1);
+ const l2=new T.PointLight(0xF4A47C,.9,20);l2.position.set(4,-1,-2);scene.add(l2);
+ const cam=new T.PerspectiveCamera(30,1,.1,100);
+ const turn=new T.Group();scene.add(turn);
+ const floor=new T.Mesh(new T.PlaneGeometry(30,30),new T.ShadowMaterial({opacity:.45}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;turn.add(floor);
+ const size=()=>{const r=canvas.getBoundingClientRect();if(!r.width)return;renderer.setSize(r.width,r.height,false);cam.aspect=r.width/r.height;cam.updateProjectionMatrix()};
+ new ResizeObserver(size).observe(canvas);size();
+ function setTheme(t){const L=t==="light";scene.environment=envs[L?"light":"dark"];hemi.intensity=L?.32:.38;hemi.groundColor.set(L?0x9C8FB0:0x3A2C48);key.intensity=L?.62:.85;fill.intensity=L?.3:.4;floor.material.opacity=L?.16:.45;l1.intensity=L?.3:1.1;l2.intensity=L?.25:.9}
+ setTheme(document.documentElement.dataset.theme);
+ return{renderer,scene,cam,turn,floor,size,setTheme};
+}
+
+// общая текстура кассеты NiTPak
+let casTexCanvas=null;
+function casCanvas(){if(casTexCanvas)return casTexCanvas;const cc=document.createElement("canvas");cc.width=1000;cc.height=700;const c=cc.getContext("2d");c.scale(2,2);
+ c.fillStyle="#ECEFF2";c.fillRect(0,0,500,350);
+ [["#6B3FA0",0],["#D23B4A",22],["#F08A2E",44],["#F5C842",66]].forEach(([col,o])=>{c.strokeStyle=col;c.lineWidth=20;c.beginPath();c.moveTo(330+o,0);c.quadraticCurveTo(300+o,130,410+o,200);c.lineTo(500,230+o*.3);c.stroke()});
+ c.fillStyle="#F7F8FA";c.fillRect(40,62,300,58);c.fillStyle="#1E1E22";c.font="bold 34px Arial";c.fillText("Cassette",62,103);c.font="14px Arial";c.fillStyle="#666";c.fillText("A   5 MIN",250,103);
+ c.fillStyle="#FFFFFF";c.fillRect(60,140,380,110);c.strokeStyle="#C9CDD2";c.lineWidth=3;c.strokeRect(60,140,380,110);
+ [110,390].forEach(x=>{c.fillStyle="#DDE1E5";c.beginPath();c.arc(x,195,34,0,7);c.fill();c.fillStyle="#FFFFFF";c.beginPath();c.arc(x,195,14,0,7);c.fill();c.fillStyle="#BFC4CA";for(let k=0;k<6;k++){const a=k/6*Math.PI*2;c.fillRect(x+Math.cos(a)*11-2,195+Math.sin(a)*11-2,4,4)}});
+ c.fillStyle="#141414";c.fillRect(160,165,180,60);c.strokeStyle="#EEE";c.lineWidth=2;for(let k=0;k<26;k++){const h=6+Math.abs(Math.sin(k*1.7))*20;c.beginPath();c.moveTo(170+k*6.4,195-h/2);c.lineTo(170+k*6.4,195+h/2);c.stroke()}
+ c.fillStyle="rgba(255,255,255,.95)";c.beginPath();c.arc(250,195,24,0,7);c.fill();c.fillStyle="#222";c.beginPath();c.moveTo(243,182);c.lineTo(243,208);c.lineTo(263,195);c.fill();
+ c.fillStyle="#E1E4E8";c.beginPath();c.moveTo(110,350);c.lineTo(140,280);c.lineTo(360,280);c.lineTo(390,350);c.fill();c.fillStyle="#222";[[170,312],[205,312],[295,312],[330,312]].forEach(([x,y])=>{c.beginPath();c.arc(x,y,8,0,7);c.fill()});
+ casTexCanvas=cc;return cc}
+
+class Helix extends T.Curve{constructor(r,len,turns){super();this.r=r;this.len=len;this.n=turns}getPoint(t,o=new T.Vector3()){const a=t*Math.PI*2*this.n;return o.set(Math.cos(a)*this.r,Math.sin(a)*this.r,-t*this.len)}}
+
+function buildEcho(){
+ const W=1.6,H=2.45,HD=.15,R=.17,B=.03,FZ=HD+B,BZ=-HD-.04;
+ const py=.28,pw=1.18,ph=1.5,pY=-.82;
+ const M=(c,r=.5,m=.04)=>new T.MeshStandardMaterial({color:c,roughness:r,metalness:m,envMapIntensity:.55});
+ const ext=(shape,depth,bevel,seg=6)=>new T.ExtrudeGeometry(shape,{depth,bevelEnabled:!!bevel,bevelThickness:bevel||0,bevelSize:bevel||0,bevelSegments:Math.max(seg*2,8),curveSegments:72});
+ const bodyM=M(0xF4F7FB),innerM=M(0xE4EAF2,.75),panelM=M(0xB9DAF0),btnM=M(0x79AFD3,.32),bezelM=M(0xC9CFD6,.22,.9),rimM=M(0x79AFD3,.35,.3),decoM=M(0x79AFD3,.45),berryM=M(0xB23A48,.28),matM=M(0xFFFFFF,.85);
+ const magM=M(0xA4ACB6,.22,.92),pinM=M(0xC9A0C6,.4),darkM=new T.MeshBasicMaterial({color:0x2A2030}),seamM=M(0x3A2F45,.9),rubberM=M(0x4A4352,.95),steelM=M(0xBFC5CC,.3,.85),pcbM=M(0x2F7A4C,.55),redW=M(0xC8394A,.5),blkW=M(0x26222B,.5),casM=M(0xEDEAE4,.5),coneM=M(0x2B2730,.8);
+ const icoM=new T.MeshBasicMaterial({color:0xffffff}),icoV=new T.MeshBasicMaterial({color:0x6A4799});
+ const add=(g,m,parent,x=0,y=0,z=0)=>{const o=new T.Mesh(g,m);o.position.set(x,y,z);parent.add(o);return o};
+ const backFace=(o)=>{o.rotation.y=Math.PI;return o};
+
+ const root=new T.Group(),front=new T.Group(),backH=new T.Group();root.add(front,backH);
+ const inside=[]; // детали, видимые только в разборе
+
+ /* ---- передняя половинка ---- */
+ {const s=rr(W,H,R);s.holes.push(rr(pw,ph,.07,0,py,new T.Path()));const g=ext(s,HD-B,B,6);g.translate(0,0,B);add(g,bodyM,front)}
+ {const s=rr(pw+.004,ph+.004,.072,0,py);s.holes.push(rr(pw-.04,ph-.04,.05,0,py,new T.Path()));const g=ext(s,.05);g.translate(0,0,HD-.07);add(g,innerM,front)}
+ // паспарту со скошенным окном
+ const matGrp=new T.Group();front.add(matGrp);
+ {const s=rr(pw-.02,ph-.02,.06,0,py);s.holes.push(rr(pw-.2,ph-.2,.015,0,py,new T.Path()));add(ext(s,.006,.006,3),matM,matGrp,0,0,HD-.085)}
+ // шов
+ {const s=rr(W-.03,H-.03,R-.015);s.holes.push(rr(W-.14,H-.14,R-.06,0,0,new T.Path()));const g=ext(s,.022);g.translate(0,0,-.021);const m=add(g,seamM,front);m.userData.seam=1}
+ // окантовка
+ const rimGrp=new T.Group();front.add(rimGrp);
+ {const s=rr(pw+.06,ph+.06,.09,0,py);s.holes.push(rr(pw-.05,ph-.05,.055,0,py,new T.Path()));add(ext(s,.006,.006,4),rimM,rimGrp,0,0,FZ-.004)}
+ // стекло и блик
+ const glass=add(new T.ShapeGeometry(rr(pw-.04,ph-.04,.05,0,py)),new T.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:.1,roughness:.04,metalness:.1,envMapIntensity:1.2}),front,0,0,HD-.03);
+ const glint=(()=>{const hs=new T.Shape();hs.moveTo(-.42,py+.73);hs.lineTo(-.14,py+.73);hs.lineTo(-.56,py-.18);hs.lineTo(-.56,py+.4);hs.closePath();return add(new T.ShapeGeometry(hs),new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.14,depthWrite:false}),front,0,0,HD-.029)})();
+ // нижняя панель
+ add(ext(rr(W-.24,.52,.1),.008,.006,4),panelM,front,0,pY,FZ);
+ // кнопка play
+ const dome=(r,h)=>new T.LatheGeometry([[0,0],[r,0],[r,h*.55],[r*.96,h*.8],[r*.82,h*.95],[r*.5,h],[0,h]].map(p=>new T.Vector2(p[0],p[1])),48);
+ const playG=new T.Group();front.add(playG);playG.position.set(0,pY,FZ+.014);
+ {playG.add(new T.Mesh(new T.TorusGeometry(.142,.014,28,112),bezelM));const d=dome(.13,.05);d.rotateX(Math.PI/2);playG.add(new T.Mesh(d,btnM));
+  const s=new T.Shape();s.moveTo(-.032,-.05);s.lineTo(-.032,.05);s.lineTo(.055,0);s.closePath();const ic=new T.Mesh(new T.ShapeGeometry(s),icoM);ic.position.z=.052;ic.name="ico";playG.add(ic)}
+ const playIco=playG.getObjectByName("ico");
+ for(let i=0;i<3;i++){add(new T.CircleGeometry(.012,16),darkM,front,.32+i*.05,pY,FZ+.0145);add(new T.CircleGeometry(.012,16),darkM,front,-.32-i*.05,pY,FZ+.0145)}
+ // толкатель с пружиной
+ const pusher=new T.Group();pusher.position.set(0,pY,0);front.add(pusher);
+ {const pg=new T.CylinderGeometry(.035,.035,.14,40);pg.rotateX(Math.PI/2);add(pg,pinM,pusher,0,0,-.05);const tip=new T.CylinderGeometry(.05,.05,.012,48);tip.rotateX(Math.PI/2);add(tip,pinM,pusher,0,0,-.12);add(new T.TubeGeometry(new Helix(.055,.1,6),160,.006,6),steelM,pusher,0,0,-.005)}
+ inside.push(pusher);
+ // магниты в гнёздах и отверстия под штырьки
+ const corners=[[-W/2+.14,H/2-.14],[W/2-.14,H/2-.14],[-W/2+.14,-H/2+.14],[W/2-.14,-H/2+.14]];
+ const cupG=new T.CylinderGeometry(.062,.062,.024,64);cupG.rotateX(Math.PI/2);
+ const magG=new T.CylinderGeometry(.045,.045,.026,64);magG.rotateX(Math.PI/2);
+ corners.forEach(([x,y])=>{add(cupG,innerM,front,x,y,-.006);add(magG,magM,front,x,y,-.01)});
+ const magA=new T.Object3D();magA.position.set(corners[1][0],corners[1][1],-.01);front.add(magA);
+ [[-W/2+.14,0],[W/2-.14,0]].forEach(([x,y])=>{add(new T.CylinderGeometry(.045,.045,.02,48).rotateX(Math.PI/2),innerM,front,x,y,-.006);backFace(add(new T.CircleGeometry(.032,24),darkM,front,x,y,-.0185))});
+ // надпись
+ const tc=document.createElement("canvas");tc.width=1024;tc.height=128;const tctx=tc.getContext("2d");const ttex=new T.CanvasTexture(tc);ttex.encoding=T.sRGBEncoding;ttex.anisotropy=(window.__ANISO||8);
+ const textMesh=add(new T.PlaneGeometry(1.3,.1625),new T.MeshStandardMaterial({map:ttex,transparent:true,roughness:.6,depthWrite:false}),front,0,1.15,FZ+.001);textMesh.visible=false;
+ const deco=new T.Group();front.add(deco);deco.position.z=FZ;
+
+ /* ---- фото ---- */
+ const pe=M(0xffffff,.6),pm=new T.MeshStandardMaterial({roughness:.38});
+ const photoCard=new T.Mesh(new T.BoxGeometry(pw+.04,ph+.04,.008),[pe,pe,pe,pe,pm,pe]);root.add(photoCard);
+ const cover=t=>{const a=(pw+.04)/(ph+.04),ia=t.image.width/t.image.height;t.repeat.set(1,1);t.offset.set(0,0);if(ia>a){t.repeat.x=a/ia;t.offset.x=(1-t.repeat.x)/2}else{t.repeat.y=ia/a;t.offset.y=(1-t.repeat.y)/2}};
+
+ /* ---- задняя половинка ---- */
+ add(ext(rr(W,H,R),.03,B,6),bodyM,backH,0,0,-HD-.01);
+ {const s=rr(W,H,R);s.holes.push(rr(W-.12,H-.12,R-.05,0,0,new T.Path()));const g=ext(s,HD-.06);g.translate(0,0,-HD+.04);add(g,bodyM,backH)}
+ add(new T.ShapeGeometry(rr(W-.12,H-.12,R-.05)),innerM,backH,0,0,-HD+.052);
+ const cy=-.8,cw=1.0,ch=.7;
+ [[0,cy+ch/2+.03,cw+.12,.04],[0,cy-ch/2-.03,cw+.12,.04],[-cw/2-.04,cy,.04,ch+.12],[cw/2+.04,cy,.04,ch+.12]].forEach(([x,y,w,h])=>add(new T.BoxGeometry(w,h,.09),innerM,backH,x,y,-HD+.095));
+ // рёбра жёсткости сеткой
+ [-.45,0,.45].forEach(x=>add(new T.BoxGeometry(.025,.62,.05),innerM,backH,x,.5,-HD+.075));
+ [.2,.8].forEach(y=>add(new T.BoxGeometry(1.2,.025,.05),innerM,backH,0,y,-HD+.075));
+ corners.forEach(([x,y])=>{add(cupG,innerM,backH,x,y,-.03);add(magG,magM,backH,x,y,-.028)});
+ {const pg=new T.CylinderGeometry(.028,.028,.11,40);pg.rotateX(Math.PI/2);const cap=new T.SphereGeometry(.028,32,20);[[-W/2+.14,0],[W/2-.14,0]].forEach(([x,y])=>{add(new T.CylinderGeometry(.05,.05,.03,48).rotateX(Math.PI/2),innerM,backH,x,y,-.035);add(pg,pinM,backH,x,y,.005);add(cap,pinM,backH,x,y,.06)})}
+ // кассета: корпус со скруглением, этикетка, винты, нижняя планка
+ const casG=new T.Group();casG.position.set(0,cy,-HD+.052);backH.add(casG);
+ {add(ext(rr(cw,ch,.035),.07,.01,3),casM,casG,0,0,.01);
+  const lt=new T.CanvasTexture(casCanvas());lt.encoding=T.sRGBEncoding;lt.anisotropy=(window.__ANISO||8);
+  add(new T.PlaneGeometry(cw-.02,ch-.02),new T.MeshStandardMaterial({map:lt,roughness:.5}),casG,0,0,.0905);
+  const sg=new T.CylinderGeometry(.014,.014,.006,32);sg.rotateX(Math.PI/2);[[-.45,.3],[.45,.3],[-.45,-.3],[.45,-.3],[0,-.27]].forEach(([x,y])=>{add(sg,steelM,casG,x,y,.093);add(new T.BoxGeometry(.018,.003,.002),darkM,casG,x,y,.0965)});
+  const tz=new T.Shape();tz.moveTo(-.29,-.35);tz.lineTo(-.23,-.21);tz.lineTo(.23,-.21);tz.lineTo(.29,-.35);tz.closePath();add(ext(tz,.008,.003,2),casM,casG,0,0,.09)}
+ // плата кнопки записи и провода от кассеты
+ const RX=.48,RY=-.16;
+ {add(new T.BoxGeometry(.22,.16,.012),pcbM,backH,RX,RY,-HD+.06);add(new T.BoxGeometry(.09,.09,.04),blkW,backH,RX,RY,-HD+.085);add(new T.CylinderGeometry(.025,.025,.02,32).rotateX(Math.PI/2),steelM,backH,RX,RY,-HD+.11);
+  [[redW,.012],[blkW,-.012]].forEach(([m,o])=>{const cv=new T.CatmullRomCurve3([new T.Vector3(.36+o,cy+ch/2,-.05),new T.Vector3(.4+o,cy+ch/2+.12,-.03),new T.Vector3(RX-.06+o,RY-.12,-.04),new T.Vector3(RX-.06+o,RY-.05,-HD+.07)]);add(new T.TubeGeometry(cv,40,.008,8),m,backH)});
+  add(new T.BoxGeometry(.05,.03,.02),M(0xF4F4F4,.5),backH,RX-.06,RY-.05,-HD+.07)}
+ // снаружи сзади: кнопка записи
+ const recG=new T.Group();backH.add(recG);recG.position.set(RX,RY,BZ);
+ {recG.add(new T.Mesh(new T.TorusGeometry(.142,.014,28,112),bezelM));const d=dome(.13,.05);d.rotateX(-Math.PI/2);recG.add(new T.Mesh(d,btnM));
+  const g=new T.Group();const cap=new T.Mesh(new T.ShapeGeometry(rr(.045,.085,.022)),icoM);cap.position.y=.015;g.add(cap);g.add(new T.Mesh(new T.RingGeometry(.055,.068,24,1,Math.PI,Math.PI),icoM));const st=new T.Mesh(new T.PlaneGeometry(.012,.04),icoM);st.position.y=-.075;g.add(st);g.rotation.y=Math.PI;g.position.z=-.052;g.name="ico";recG.add(g)}
+ const recIco=recG.getObjectByName("ico");
+ backFace(add(new T.CircleGeometry(.018,16),M(0xD8475A,.3),backH,RX,RY+.2,BZ-.001));
+ {const lc=document.createElement("canvas");lc.width=256;lc.height=64;const x=lc.getContext("2d");x.fillStyle="#6B6280";x.font="600 30px Onest,Arial";x.textAlign="center";x.fillText("REC · держать",128,42);const lt=new T.CanvasTexture(lc);lt.encoding=T.sRGBEncoding;backFace(add(new T.PlaneGeometry(.34,.085),new T.MeshBasicMaterial({map:lt,transparent:true,depthWrite:false}),backH,RX,RY-.22,BZ-.001)).userData.label=1}
+ // прорези для звука (напротив динамика кассеты)
+ {const vs=rr(.3,.03,.015);for(let i=0;i<7;i++)backFace(add(new T.ShapeGeometry(vs),darkM,backH,-.42,-.6-i*.065,BZ-.001))}
+ // петля для гвоздя
+ {const s=new T.Shape();s.absarc(0,0,.04,0,Math.PI*2);backFace(add(new T.ShapeGeometry(s),darkM,backH,0,1.0,BZ-.001));backFace(add(new T.ShapeGeometry(rr(.035,.12,.017)),darkM,backH,0,.94,BZ-.001))}
+ // гравировка
+ const ec2=document.createElement("canvas");ec2.width=512;ec2.height=256;const ectx=ec2.getContext("2d");const etex=new T.CanvasTexture(ec2);etex.encoding=T.sRGBEncoding;
+ const engr=backFace(add(new T.PlaneGeometry(.8,.4),new T.MeshStandardMaterial({map:etex,transparent:true,roughness:.7,depthWrite:false}),backH,0,.52,BZ-.001));engr.visible=false;
+ // ножка на петле с кулачками
+ {const kn=new T.CylinderGeometry(.032,.032,.1,40);kn.rotateZ(Math.PI/2);[-.18,0,.18].forEach((x,i)=>add(kn,i===1?bodyM:innerM,backH,x,.12,BZ-.032));
+  add(new T.CylinderGeometry(.008,.008,.48,16).rotateZ(Math.PI/2),steelM,backH,0,.12,BZ-.032);
+  const legG=new T.Group();legG.position.set(0,.12,BZ-.032);legG.rotation.x=.3;backH.add(legG);
+  const ls=rr(.4,1.45,.06);const notch=new T.Path();notch.absellipse(0,-.08,.08,.03,0,Math.PI*2,true);ls.holes.push(notch);
+  const lg=ext(ls,.024,.008,3);lg.translate(0,-.725,-.012);legG.add(new T.Mesh(lg,bodyM));
+  const ft=new T.Mesh(new T.BoxGeometry(.36,.024,.042),rubberM);ft.position.set(0,-1.44,0);legG.add(ft)}
+ // резиновые ножки снизу
+ [-.55,.55].forEach(x=>add(new T.BoxGeometry(.22,.012,.16),rubberM,root,x,-H/2-B+.005,0));
+ // волны звука
+ const waves=[];for(let i=0;i<3;i++){const w=new T.Mesh(new T.RingGeometry(.15,.163,64),new T.MeshBasicMaterial({color:0xF4A47C,transparent:true,opacity:0,side:T.DoubleSide,depthWrite:false}));w.position.set(0,pY,FZ+.05);front.add(w);waves.push(w)}
+
+ /* ---- декор ---- */
+ const flakeArm=new T.BoxGeometry(1,.014,.012),branch=new T.BoxGeometry(1,.012,.012);
+ function flake(r){const g=new T.Group();for(let k=0;k<6;k++){const a=new T.Group();a.rotation.z=k*Math.PI/3;const m=new T.Mesh(flakeArm,decoM);m.scale.x=r;m.position.x=r/2;a.add(m);[[.5,.38],[.78,.24]].forEach(([t,l])=>[1,-1].forEach(sg=>{const b=new T.Mesh(branch,decoM);b.scale.x=r*l;b.position.set(r*t+Math.cos(.8)*r*l/2,sg*Math.sin(.8)*r*l/2,0);b.rotation.z=sg*.8;a.add(b)}));const tip=new T.Mesh(new T.SphereGeometry(r*.07,16,12),decoM);tip.position.x=r;a.add(tip);g.add(a)}const hx=new T.CylinderGeometry(r*.16,r*.16,.016,12);hx.rotateX(Math.PI/2);g.add(new T.Mesh(hx,decoM));return g}
+ function star8(r){const s=new T.Shape();for(let i=0;i<16;i++){const a=i/16*Math.PI*2+Math.PI/2,q=i%2?r*.42:r;i?s.lineTo(Math.cos(a)*q,Math.sin(a)*q):s.moveTo(Math.cos(a)*q,Math.sin(a)*q)}s.closePath();const h=new T.Path();h.absarc(0,0,r*.16,0,Math.PI*2,true);s.holes.push(h);return new T.Mesh(ext(s,.008,.003,2),decoM)}
+ function diamond(r){const s=new T.Shape();s.moveTo(0,r);s.lineTo(r*.7,0);s.lineTo(0,-r);s.lineTo(-r*.7,0);s.closePath();const h=new T.Path();h.moveTo(0,r*.5);h.lineTo(-r*.35,0);h.lineTo(0,-r*.5);h.lineTo(r*.35,0);h.closePath();s.holes.push(h);return new T.Mesh(ext(s,.008,.003,2),decoM)}
+ const needle=new T.CylinderGeometry(.0035,.0065,1,10);
+ function sprig(flip){const g=new T.Group(),k=flip?-1:1;
+  const twig=(p0,p1,p2,len,thick)=>{const cv=new T.QuadraticBezierCurve3(p0,p1,p2);g.add(new T.Mesh(new T.TubeGeometry(cv,24,thick,6),decoM));for(let t=.06;t<.98;t+=.045){const p=cv.getPoint(t),tg=cv.getTangent(t),ang=Math.atan2(tg.y,tg.x);[1,-1].forEach(sg=>{const n=new T.Mesh(needle,decoM);const a=ang+sg*(.9+Math.sin(t*20)*.1);const L=len*(1-t*.4);n.scale.y=L;n.rotation.z=a-Math.PI/2;n.position.set(p.x+Math.cos(a)*L/2,p.y+Math.sin(a)*L/2,.006+sg*.002);g.add(n)})}};
+  twig(new T.Vector3(0,0,0),new T.Vector3(.17*k,.02,0),new T.Vector3(.4*k,.18,0),.075,.009);
+  twig(new T.Vector3(.12*k,.03,0),new T.Vector3(.16*k,.12,0),new T.Vector3(.12*k,.24,0),.055,.006);
+  [[.02,.035],[.065,-.005],[-.018,-.025]].forEach(([x,y])=>{const b=new T.Mesh(new T.SphereGeometry(.025,36,24),berryM);b.position.set(x*k,y,.022);g.add(b);const hl=new T.Mesh(new T.SphereGeometry(.007,16,12),new T.MeshBasicMaterial({color:0xffffff}));hl.position.set(x*k-.008,y+.008,.045);g.add(hl)});return g}
+
+ const petalC=M(0xF2C46B,.4);
+ function star5(r){const s=new T.Shape();for(let i=0;i<10;i++){const a=i/10*Math.PI*2+Math.PI/2,q=i%2?r*.45:r;i?s.lineTo(Math.cos(a)*q,Math.sin(a)*q):s.moveTo(Math.cos(a)*q,Math.sin(a)*q)}s.closePath();return new T.Mesh(ext(s,.008,.004,2),decoM)}
+ function heart(r){const s=new T.Shape();s.moveTo(0,-r);s.bezierCurveTo(r*.15,-r*.62,r*1.05,-r*.3,r,r*.25);s.bezierCurveTo(r*.95,r*.8,r*.25,r*.95,0,r*.42);s.bezierCurveTo(-r*.25,r*.95,-r*.95,r*.8,-r,r*.25);s.bezierCurveTo(-r*1.05,-r*.3,-r*.15,-r*.62,0,-r);return new T.Mesh(ext(s,.008,.004,2),decoM)}
+ function flower(r){const g=new T.Group();const pg=new T.CylinderGeometry(r*.42,r*.42,.012,40);pg.rotateX(Math.PI/2);for(let k=0;k<5;k++){const a=k/5*Math.PI*2+Math.PI/2;const m=new T.Mesh(pg,decoM);m.position.set(Math.cos(a)*r*.52,Math.sin(a)*r*.52,0);g.add(m)}const c=new T.CylinderGeometry(r*.3,r*.3,.02,40);c.rotateX(Math.PI/2);const cm=new T.Mesh(c,petalC);cm.position.z=.006;g.add(cm);return g}
+ function dot(r){const g=new T.CylinderGeometry(r,r,.012,40);g.rotateX(Math.PI/2);return new T.Mesh(g,decoM)}
+ function bar(w,h){return new T.Mesh(ext(rr(w,h,Math.min(w,h)/2),.008,.003,2),decoM)}
+ function mergeGroup(group){group.updateMatrixWorld(true);const inv=new T.Matrix4().copy(group.matrixWorld).invert();const by=new Map();
+  group.traverse(o=>{if(o.isMesh){if(!by.has(o.material))by.set(o.material,[]);by.get(o.material).push(o)}});
+  const out=[];by.forEach((list,mat)=>{const P=[],Nn=[];let n=0;list.forEach(m=>{const g=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone();g.applyMatrix4(new T.Matrix4().multiplyMatrices(inv,m.matrixWorld));if(!g.attributes.normal)g.computeVertexNormals();P.push(g.attributes.position.array);Nn.push(g.attributes.normal.array);n+=g.attributes.position.array.length;g.dispose()});
+   const pa=new Float32Array(n),na=new Float32Array(n);let o=0;P.forEach((a,k)=>{pa.set(a,o);na.set(Nn[k],o);o+=a.length});const bg=new T.BufferGeometry();bg.setAttribute("position",new T.BufferAttribute(pa,3));bg.setAttribute("normal",new T.BufferAttribute(na,3));const mm=new T.Mesh(bg,mat);mm.castShadow=true;out.push(mm)});
+  while(group.children.length){const c=group.children[0];group.remove(c)}out.forEach(m=>group.add(m))}
+ let decoKey="";
+ function buildDeco(kind,hasText){const kk=kind+hasText;if(kk===decoKey)return;decoKey=kk;while(deco.children.length)deco.remove(deco.children[0]);
+  const put=(o,x,y,s=1)=>{o.scale.multiplyScalar(s);o.position.set(x,y,.006);o.traverse(m=>{if(m.isMesh)m.castShadow=true});deco.add(o)};
+  if(kind==="snow"){(hasText?[[-.66,1.1,.07],[.66,1.1,.07]]:[[-.6,1.12,.065],[0,1.13,.072],[.6,1.12,.065]]).forEach(([x,y,r])=>put(flake(r),x,y));[[-.7,.78,.05],[.7,.6,.06],[-.7,.3,.06],[.7,.1,.045],[-.7,-.2,.045],[.7,-.36,.05]].forEach(([x,y,r])=>put(flake(r),x,y))}
+  if(kind==="nordic"){(hasText?[[-.66,1.12],[.66,1.12]]:[[-.55,1.12],[0,1.12],[.55,1.12]]).forEach(([x,y],i)=>put(i%2&&!hasText?diamond(.06):star8(.07),x,y));[.85,.6,.35,.1,-.15,-.38].forEach((y,i)=>{put(i%2?diamond(.05):star8(.055),-.7,y);put(i%2?diamond(.05):star8(.055),.7,y)})}
+  if(kind==="sprig"){put(sprig(false),-.76,.94,1.3);put(sprig(true),.76,.94,1.3)}
+  const side=[.85,.6,.35,.1,-.15,-.38],top=[-.55,0,.55];
+  if(kind==="stars"){top.forEach((x,i)=>put(star5(i===1?.075:.06),x,1.12));side.forEach((y,i)=>{put(star5(i%2?.04:.055),-.7,y);put(star5(i%2?.055:.04),.7,y)})}
+  if(kind==="hearts"){top.forEach((x,i)=>put(heart(i===1?.065:.05),x,1.12));side.forEach((y,i)=>{put(heart(i%2?.038:.05),-.7,y);put(heart(i%2?.05:.038),.7,y)})}
+  if(kind==="flowers"){top.forEach((x,i)=>put(flower(i===1?.08:.065),x,1.12));side.forEach((y,i)=>{put(flower(i%2?.045:.06),-.7,y);put(flower(i%2?.06:.045),.7,y)})}
+  if(kind==="dots"){for(let k=0;k<9;k++){put(dot(.024),-.42+k*.105,1.13)}for(let k=0;k<11;k++){const y=.95-k*.13;put(dot(k%2?.016:.024),-.7,y);put(dot(k%2?.024:.016),.7,y)}}
+  if(kind==="waves"){const n=23;for(let k=0;k<n;k++){const u=k/(n-1)-.5,h=.03+.11*Math.abs(Math.sin(k*1.9))*(1-Math.abs(u)*1.2);put(bar(.02,Math.max(.025,h)),u*1.15,1.13)}
+   side.forEach((y,i)=>{const w=.05+.07*Math.abs(Math.sin(i*2.3+.5));put(bar(w,.02),-.7,y);put(bar(.05+.07*Math.abs(Math.cos(i*1.7)),.02),.7,y)})}
+  mergeGroup(deco)}
+ let knitTex=null,knitKey="";
+ function knit(base,ink){const kk=base+ink;if(kk===knitKey)return knitTex;knitKey=kk;const c=document.createElement("canvas");c.width=1024;c.height=380;const x=c.getContext("2d");x.fillStyle=base;x.fillRect(0,0,1024,380);x.fillStyle=ink;
+  const V=(cx,cy,s)=>{x.beginPath();x.moveTo(cx-s,cy-s);x.lineTo(cx,cy);x.lineTo(cx+s,cy-s);x.lineTo(cx+s,cy-s+s*.5);x.lineTo(cx,cy+s*.5);x.lineTo(cx-s,cy-s+s*.5);x.closePath();x.fill()};
+  for(let i=0;i<64;i++){V(i*16+8,34,7);V(i*16+8,356,7)}
+  for(let i=0;i<32;i++){x.fillRect(i*32+12,62,8,8);x.fillRect(i*32+12,310,8,8)}
+  const st=(cx,cy,r)=>{x.beginPath();for(let i=0;i<16;i++){const a=i/16*Math.PI*2+Math.PI/2,q=i%2?r*.42:r;i?x.lineTo(cx+Math.cos(a)*q,cy+Math.sin(a)*q):x.moveTo(cx+Math.cos(a)*q,cy+Math.sin(a)*q)}x.fill()};
+  for(let i=0;i<8;i++){const cx=i*128+64;if(Math.abs(cx-512)<110)continue;st(cx,190,52);x.save();x.fillStyle=base;x.beginPath();x.arc(cx,190,9,0,7);x.fill();x.restore()}
+  if(knitTex)knitTex.dispose();knitTex=new T.CanvasTexture(c);knitTex.encoding=T.sRGBEncoding;knitTex.wrapS=knitTex.wrapT=T.RepeatWrapping;knitTex.repeat.set(1/1.36,1/.52);knitTex.offset.set(.5,.5);knitTex.anisotropy=(window.__ANISO||8);return knitTex}
+ function drawText(str,col){tctx.clearRect(0,0,1024,128);if(str){let fs=78;tctx.font=`700 ${fs}px Unbounded,sans-serif`;while(tctx.measureText(str).width>980&&fs>30){fs-=4;tctx.font=`700 ${fs}px Unbounded,sans-serif`}tctx.fillStyle=col;tctx.textAlign="center";tctx.textBaseline="middle";tctx.fillText(str,512,68)}ttex.needsUpdate=true}
+ function drawEngr(name,body){ectx.clearRect(0,0,512,256);const c=new T.Color(body),ink="#"+(lum(body)>.35?c.clone().multiplyScalar(.72):c.clone().lerp(new T.Color(0xffffff),.35)).getHexString();ectx.strokeStyle=ink;ectx.fillStyle=ink;ectx.lineWidth=5;[46,34,22].forEach(r=>{ectx.beginPath();ectx.arc(256,70,r,0,7);ectx.stroke()});ectx.beginPath();ectx.moveTo(248,56);ectx.lineTo(248,84);ectx.lineTo(270,70);ectx.fill();ectx.textAlign="center";ectx.font='700 40px Unbounded,sans-serif';ectx.fillText("ЭХО",256,160);ectx.font='500 26px Onest,sans-serif';if(name)ectx.fillText(name,256,212);else{ectx.globalAlpha=.6;ectx.fillText("услышь момент",256,212);ectx.globalAlpha=1}etex.needsUpdate=true}
+
+ const ROUGH={matte:.78,satin:.46,gloss:.16};
+ function apply(st){
+  bodyM.color.set(st.body);innerM.color.set(st.body).multiplyScalar(.9);
+  bodyM.roughness=ROUGH[st.finish]||.46;bodyM.envMapIntensity=st.finish==="gloss"?.95:.55;
+  btnM.color.set(st.btn);const im=lum(st.btn)>.62?icoV:icoM;playIco.material=im;recIco.children.forEach(m=>m.material=im);
+  bezelM.color.set(st.rim==="gold"?0xD6B56D:0xC9CFD6);
+  rimGrp.visible=st.rim!=="none";
+  if(st.rim==="gold"){rimM.color.set(0xD6B56D);rimM.metalness=.85;rimM.roughness=.26}else if(st.rim==="silver"){rimM.color.set(0xCBD1D8);rimM.metalness=.9;rimM.roughness=.24}else{rimM.color.set(st.btn);rimM.metalness=.15;rimM.roughness=.35}
+  matM.color.set(st.mat||"#FFFFFF");
+  decoM.color.set(st.decor==="sprig"||(st.decor==="waves"&&lum(st.body)>.72)?(st.wave||st.btn):(lum(st.body)>.72?0x6FA3CC:(lum(st.body)>.45?0xFFFFFF:(lum(st.body)<.16?0xC9A6EE:0xF6F1E6))));
+  petalC.color.set(st.decor==="flowers"?(lum(st.btn)>.62?0xF2C46B:st.btn):0xF2C46B);
+  if(st.decor==="nordic"){panelM.map=knit(st.panel,st.body);panelM.color.set(0xffffff)}else{panelM.map=null;panelM.color.set(st.panel)}panelM.needsUpdate=true;
+  buildDeco(st.decor,false);
+ }
+ function pose(ex){backH.position.z=-ex*1.15;photoCard.position.set(0,py+ex*.55,.008-ex*.55);root.position.z=ex*.55;const open=ex>.04;inside.forEach(o=>o.visible=open);front.children.forEach(o=>{if(o.userData.seam)o.visible=!open})}
+ let photoTex=null;const loader=new T.TextureLoader();
+ function photo(url,cb){loader.load(url,t=>{t.encoding=T.sRGBEncoding;t.anisotropy=(window.__ANISO||8);cover(t);if(photoTex)photoTex.dispose();photoTex=t;pm.map=t;pm.needsUpdate=true;cb&&cb()})}
+ function press(pt){const p=pt>=0&&pt<.25?Math.sin(pt/.25*Math.PI):0;playG.position.z=FZ+.014-p*.022;waves.forEach((w,i)=>{const ph=((pt*.8)+i/3)%1,s=1+ph*3.4;w.scale.set(s,s,1);w.material.opacity=pt>=0&&pt<3.2?(1-ph)*.75*Math.min(1,3.2-pt):0})}
+ function ambientWaves(now,amt){waves.forEach((w,i)=>{const ph=((now/1400)+i/3)%1,s=1+ph*3.4;w.scale.set(s,s,1);w.material.opacity=(1-ph)*.75*amt})}
+ root.traverse(o=>{if(o.isMesh)o.castShadow=true});[glass,glint,textMesh,engr,...waves].forEach(o=>o.castShadow=false);
+ pose(0);
+ const pcbA=new T.Object3D();pcbA.position.set(RX,RY,-HD+.07);backH.add(pcbA);const casA=new T.Object3D();casA.position.set(-.25,cy+.1,-HD+.15);backH.add(casA);const pushA=new T.Object3D();pushA.position.set(0,pY,-.1);front.add(pushA);
+ return{root,apply,pose,photo,press,ambientWaves,H,B,pY,anchors:{cas:casA,pusher:pushA,mag:magA,pcb:pcbA}};
+}
+
+const sCanvas=$("story3d"),gCanvas=$("gl");
+let ok=!!T;let story=null,stud=null;
+try{if(ok){story=makeStage(sCanvas);stud=makeStage(gCanvas)}}catch(e){ok=false}
+if(!ok){document.body.classList.add("nogl")}
+else{
+/* ---------- история: карусель, облёт, линейка ---------- */
+setTimeout(()=>{
+ const SG=["snow","pine","nord","echo"];let echoV="echo";
+ const SP=i=>PRESETS.find(p=>p.id===(SG[i]==="echo"?echoV:SG[i]));
+ const st=story,N=SG.length;
+ const Es=SG.map((_,i)=>SP(i)).map(p=>{const E=buildEcho();E.apply(Object.assign({},DEF,p,{text:"",extras:[]}));E.photo("photo.jpg?v=4");st.turn.add(E.root);return E});
+ const H0=Es[0].H/2+Es[0].B;st.floor.position.y=-H0-.002;
+ let A=0,userT=0;
+ const setA=i=>{A=(i+N)%N;const p=SP(A);$("heroName").textContent=p.short||p.name;const vh=p.group!=="echo";if($("variant").hidden!==vh){$("variant").hidden=vh;requestAnimationFrame(()=>{try{refit()}catch(e){}})}document.querySelectorAll("#variant button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===echoV));$("heroDesc").textContent=p.d+" Голос близкого — до 5 минут.";$("heroKick").textContent=`Фоторамка ЭХО · коллекция ${A+1}/${N}`};
+ $("prev").addEventListener("click",()=>{setA(A-1);userT=performance.now()});
+ $("next").addEventListener("click",()=>{setA(A+1);userT=performance.now()});
+ $("variant").addEventListener("click",e=>{const b=e.target.closest("[data-v]");if(!b)return;echoV=b.dataset.v;userT=performance.now();Es[3].apply(Object.assign({},DEF,SP(3),{text:"",extras:[]}));setA(A)});
+ $("heroTry").addEventListener("click",()=>{const pr=SP(A);PKEYS.forEach(k=>S[k]=pr[k]);S.preset=pr.id;ui()});
+ addEventListener("keydown",e=>{if(pos>.5||/INPUT|TEXTAREA/.test(document.activeElement.tagName))return;if(e.key==="ArrowLeft"){setA(A-1);userT=performance.now()}if(e.key==="ArrowRight"){setA(A+1);userT=performance.now()}});
+ // свайп по первому экрану
+ let sx=null;$("pin").parentElement.addEventListener("touchstart",e=>{if(pos<.4)sx=e.touches[0].clientX},{passive:true});
+ $("pin").parentElement.addEventListener("touchend",e=>{if(sx===null)return;const dx=e.changedTouches[0].clientX-sx;if(Math.abs(dx)>50){setA(A+(dx<0?1:-1));userT=performance.now()}sx=null},{passive:true});
+
+ const GX=[0,-.85,.9,-.9,.95,0],GY=[0,0,.22,0,-.05,0],CY=[-.85,-.1,-.1,-.1,-.1,-.75];
+ const ACT=[null,[.18,0],[-.3,0],[Math.PI+.45,0],[Math.PI*2-1.0,1]];
+ const CAM=[[10.4,.07],[7.3,.03],[6.3,-.08],[7.3,.05],[8.8,.2],[11.2,.1]];
+ const TAN=Math.tan(Math.PI/12);
+ // подгоняем камеру так, чтобы рамки помещались между меню и текстом первого и последнего экрана
+ let fitC={};
+ function fitHero(sec,wUnits){const el=document.querySelector("#"+["s0","s5"][sec?1:0]+" .txt"),R_=$("pin").getBoundingClientRect(),H_=R_.height||innerHeight,asp=(R_.width||innerWidth)/H_;
+  const navH=80,txtH=el?el.getBoundingClientRect().height:300,pad=36;
+  const avail=Math.max(.25,(H_-navH-txtH-pad*2-H_*.07)/H_);
+  const hU=2.75;let d=Math.max(hU/(2*TAN*avail),wUnits/(2*TAN*asp*.94));
+  const bandC=(navH+pad+(H_-navH-txtH-pad*2-H_*.07)/2+H_*.04)/H_;const oy=1-2*bandC;
+  return{d,camY:-oy*d*TAN}}
+ const refit=()=>{const m=innerWidth<700;fitC={0:fitHero(0,m?3.6:7),5:fitHero(5,m?4.2:8)}};
+ addEventListener("resize",refit);setTimeout(refit,50);if(document.fonts)document.fonts.ready.then(refit);
+ const GLOWI=[.55,.85,.95,.75,.6,.4];
+ function poseOf(sec,i){
+  let o=((i-A)%N+N)%N;if(o===N-1)o=-1;
+  if(sec===0){if(o===2)return[0,0,-5,0,.6,0];return[o*2.55,0,o?-1.5:0,o?-o*.5:-.18,o?.8:1,0]}
+  if(sec===5){const u=i-(N-1)/2,m=innerWidth<700;return[u*(m?.98:2.1),0,-Math.abs(u)*(m?.3:.8)+.3,-u*(m?.18:.32)+(o===0?Math.PI*2:0),m?.55:.8,0]}
+  if(o===0){const k=ACT[sec];return[0,0,0,k[0],1,k[1]]}
+  return[o===2?11:o*9,0,-3,0,.001,0];
+ }
+ const curP=Es.map((_,i)=>poseOf(0,i));
+ const sm=x=>x*x*(3-2*x);let tgt=0,cur=0,vis=true,pos=0;
+ new IntersectionObserver(es=>{vis=es[0].isIntersecting}).observe($("story"));
+ const secs=[...document.querySelectorAll(".scene")];
+ $("dots").innerHTML=secs.map((s,i)=>`<a href="#${s.id}" aria-label="Раздел ${i+1}"></a>`).join("");const dotEls=[...$("dots").children];
+ const prog=()=>{const r=$("story").getBoundingClientRect(),span=r.height-innerHeight;tgt=span>0?Math.max(0,Math.min(1,-r.top/span)):0;$("dots").style.opacity=r.bottom>innerHeight*.5?1:0};
+ addEventListener("scroll",prog,{passive:true});prog();
+ // свет коллекции
+ const glow=new T.Color(SP(0).glow),gT=new T.Color();let lastBg="";
+ const cos=[...document.querySelectorAll(".co")],v3=new T.Vector3();
+ function loop(now){requestAnimationFrame(loop);if(!vis)return;
+  cur+=(tgt-cur)*(RM?1:.08);
+  const n=5;pos=cur*n;const i=Math.min(n-1,Math.floor(pos)),f=sm(pos-i),Lr=(a,b)=>a+(b-a)*f;
+  const mob=innerWidth<1000;
+  // автолистание карусели на первом экране
+  if(!RM&&pos<.03&&userT===0&&Math.floor(now/6000)!==loop.t){loop.t=Math.floor(now/6000);if(loop.t0!==undefined)setA(A+1);loop.t0=1}
+  st.turn.rotation.x=Lr(CAM[i][1],CAM[i+1][1]);
+  const idle=RM?0:Math.sin(now/1700)*.05;
+  Es.forEach((E,k)=>{const a=poseOf(i,k),b=poseOf(i+1,k),t=a.map((v,j)=>Lr(v,b[j])),c=curP[k];
+   for(let j=0;j<6;j++)c[j]+=(t[j]-c[j])*(RM?1:.1);
+   E.pose(c[5]);E.root.scale.setScalar(c[4]);E.root.position.set(c[0],c[1]-(1-c[4])*H0,c[2]+c[5]*.55);E.root.rotation.y=c[3]+(k===A?idle:idle*.5);
+   E.ambientWaves(now,k===A?Math.max(0,1-Math.abs(pos-2)*1.6):0)});
+  const asp=innerWidth/innerHeight,SIDE=[0,-1,1,-1,1,0];
+  const camA=s_=>{if(fitC[s_])return fitC[s_];const d0=mob?CAM[s_][0]*1.3:Math.max(CAM[s_][0],7.6/asp);return{d:d0,camY:CY[s_]-(mob?.9:0)}};
+  const ca=camA(i),cb=camA(i+1);if(!fitC[0])refit();
+  const camY=Lr(ca.camY,cb.camY),d=Lr(ca.d,cb.d);
+  const sx=(s_,c_)=>mob?0:SIDE[s_]*.47*c_.d*TAN*asp;
+  st.turn.position.set(Lr(sx(i,ca),sx(i+1,cb)),(mob?.35:1)*Lr(GY[i],GY[i+1]),0);
+  st.cam.position.set(0,camY+.15,d);st.cam.lookAt(0,camY,0);
+  // цвет света под коллекцию
+  gT.set(SP(A).glow);glow.lerp(gT,RM?1:.06);
+  const light=document.documentElement.dataset.theme==="light",I=Lr(GLOWI[i],GLOWI[i+1])*(light?.55:1);
+  const rgb=`${Math.round(glow.r*255)},${Math.round(glow.g*255)},${Math.round(glow.b*255)}`;
+  const gx=50+st.turn.position.x*8;
+  const bg=`radial-gradient(60% 55% at ${gx.toFixed(1)}% 52%,rgba(${rgb},${(I*.55).toFixed(3)}),transparent 72%),radial-gradient(120% 80% at 50% 120%,rgba(${rgb},${(I*.25).toFixed(3)}),transparent 70%)`;
+  if(bg!==lastBg){$("pin").style.background=bg;document.documentElement.style.setProperty("--glow",`rgb(${rgb})`);lastBg=bg}
+  $("ring").style.opacity=Math.max(0,1-pos*1.6,(pos-4.2)*1.25).toFixed(2);
+  // подписи деталей в разборе
+  const w=Math.max(0,1-Math.abs(pos-4)*2.4);const E=Es[A];const R=$("pin").getBoundingClientRect();
+  cos.forEach(el=>{const o=E.anchors[el.dataset.a];if(!o||w<.02){el.style.opacity=0;return}o.updateWorldMatrix(true,false);v3.setFromMatrixPosition(o.matrixWorld).project(st.cam);el.style.left=((v3.x+1)/2*R.width)+"px";el.style.top=((1-v3.y)/2*R.height)+"px";el.style.opacity=w.toFixed(2)});
+  const si=Math.round(pos);dotEls.forEach((d_,k)=>d_.classList.toggle("on",k===si));
+  st.renderer.render(st.scene,st.cam)}
+ setA(0);requestAnimationFrame(loop);
+},60);
+/* ---------- конструктор ---------- */
+setTimeout(()=>{
+ const st=stud,E=buildEcho();st.turn.add(E.root);st.floor.position.y=-E.H/2-E.B-.002;
+ const VIEWS={front:{ry:-.38,rx:.07,ex:0,d:7.6},back:{ry:Math.PI-.42,rx:.07,ex:0,d:7.6},inside:{ry:-1.02,rx:.22,ex:1,d:9.2}};
+ const tgt=Object.assign({},VIEWS.front),cur=Object.assign({},VIEWS.front);
+ function view(v){Object.assign(tgt,VIEWS[v]);tgt.ry+=Math.round((cur.ry-tgt.ry)/(Math.PI*2))*Math.PI*2;document.querySelectorAll("#views [data-v]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===v))}
+ $("views").addEventListener("click",e=>{const b=e.target.closest("[data-v]");if(b)view(b.dataset.v)});
+ let pressT=-1e9;$("playBtn").addEventListener("click",()=>{if(tgt.ex>0)view("front");pressT=performance.now()});
+ let drag=null;
+ gCanvas.addEventListener("pointerdown",e=>{drag={x:e.clientX,y:e.clientY,ry:tgt.ry,rx:tgt.rx,t:e.pointerType};gCanvas.setPointerCapture(e.pointerId);$("drag").style.opacity=0});
+ gCanvas.addEventListener("pointermove",e=>{if(!drag)return;tgt.ry=drag.ry+(e.clientX-drag.x)*.01;if(drag.t==="mouse")tgt.rx=Math.max(-.25,Math.min(.6,drag.rx+(e.clientY-drag.y)*.005));document.querySelectorAll("#views [data-v]").forEach(b=>b.setAttribute("aria-pressed","false"))});
+ const end=()=>{drag=null};gCanvas.addEventListener("pointerup",end);gCanvas.addEventListener("pointercancel",end);
+ const place=(c,now)=>{st.turn.rotation.x=c.rx;E.root.rotation.y=c.ry+(RM||drag?0:Math.sin(now/1800)*.04);E.pose(c.ex)};
+ let vis=true;new IntersectionObserver(es=>{vis=es[0].isIntersecting}).observe(gCanvas);
+ function loop(now){requestAnimationFrame(loop);if(!vis)return;
+  ["ry","rx","ex","d"].forEach(p=>cur[p]+=(tgt[p]-cur[p])*(RM?1:.09));
+  place(cur,now);st.cam.position.set(0,.18,cur.d);st.cam.lookAt(0,-.08,0);
+  E.press((now-pressT)/1000);
+  st.renderer.render(st.scene,st.cam)}
+ function makeThumbs(){const r=st.renderer,saved=Object.assign({},S),prev=new T.Vector2();r.getSize(prev);const pr=r.getPixelRatio();
+  const c2=new T.PerspectiveCamera(30,.75,.1,100);c2.position.set(0,.16,7.1);c2.lookAt(0,-.06,0);
+  r.setPixelRatio(2);r.setSize(420,560,false);st.turn.rotation.x=.07;E.root.rotation.y=-.42;E.pose(0);E.press(-1);
+  PRESETS.forEach(p=>{E.apply(Object.assign({},DEF,p,{text:"",extras:[],finish:"satin"}));r.render(st.scene,c2);thumbs[p.id]=gCanvas.toDataURL("image/png")});
+  r.setPixelRatio(pr);r.setSize(prev.x,prev.y,false);S=saved;E.apply(S)}
+ api={apply:E.apply,photo:u=>E.photo(u),view};
+ E.apply(S);
+ E.photo(photoURL,()=>{try{makeThumbs();ui()}catch(e){}});
+ if(document.fonts)document.fonts.ready.then(()=>E.apply(S));
+ requestAnimationFrame(loop);
+},700);
+}
+ui();
+function setTheme(t){document.documentElement.dataset.theme=t;try{localStorage.setItem("echo-theme",t)}catch(e){}story&&story.setTheme(t);stud&&stud.setTheme(t)}
+$("themeBtn").addEventListener("click",()=>setTheme(document.documentElement.dataset.theme==="light"?"dark":"light"));
+}
+</script>
+</body>
+</html>
